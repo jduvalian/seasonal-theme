@@ -1,7 +1,7 @@
 {
   "name": "seasonal-theme",
-  "version": "0.2.0",
-  "description": "Seasonal desktop theme: harvest, Christmas (with a nativity), Easter, Independence Day and Halloween scenes that follow the date and darken toward night, with matching message cards and sound.",
+  "version": "0.3.0",
+  "description": "Hand-drawn seasonal scenes for Claude: Christmas with a nativity, Easter's empty tomb, a Fourth of July lakeside with fireworks, a gentle Halloween pumpkin patch and a Thanksgiving farm. Follows the calendar and your clock from day to night: a full backdrop with matching message cards and ambient sound in the desktop and mobile apps, and a pixel-art band above the prompt in the terminal.",
   "author": { "name": "jduvalian" },
   "license": "MIT",
   "repository": "https://github.com/jduvalian/seasonal-theme"

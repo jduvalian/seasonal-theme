@@ -13,6 +13,7 @@ import {
 } from './calendar'
 import { makeColors } from './make-colors.js'
 import { altFor, SCENES, sceneName } from './scene-index'
+import { bandSize, cellsFor, type Flake, makeFlakes, stepFlakes } from './band'
 import { SOUNDS } from './sounds'
 
 // A seasonal theme for the Claude desktop app: harvest, winter (with a nativity), Easter, Independence Day and
@@ -267,6 +268,15 @@ let pinnedSeason: Season | undefined
 let pinnedPhase: Phase | undefined
 let engineLacksSound = false
 
+// The terminal band: whether it shows (and whether its snow moves), and what it last drew, for the snow to repaint.
+type BandMode = 'on' | 'still' | 'off'
+let bandMode: BandMode = 'on'
+let band: { requestId: string; scene: string; cols: number; rows: number; collapsed: boolean } | undefined
+let flakes: Flake[] = []
+const SNOW_EVERY_MS = 450
+const FLAKE_COLOR: Record<Phase, number> = { day: 0xffffff, golden: 0xfff8f2, dusk: 0xdfe4fb, night: 0xc6cfea }
+const SEASON_MARK: Record<Season, string> = { harvest: '🍂', winter: '❄', easter: '✝', july4: '★', halloween: '🎃' }
+
 const current = async ($: EngineInterface): Promise<{ season: Season | undefined; phase: Phase }> => {
   const now = new Date(await $.clock.now())
   return { season: pinnedSeason ?? seasonAt(now), phase: pinnedPhase ?? phaseAt(now.getHours()) }
@@ -283,6 +293,8 @@ const describe = async ($: EngineInterface) => {
  */
 const apply = async ($: EngineInterface, season: Season, phase: Phase) => {
   shown = sceneName(season, phase)
+  // the terminal's band draws the same scene: redraw it
+  $.ui.invalidate('ui.render')
   const pins = [pinnedSeason && 'season pinned', pinnedPhase && 'time pinned'].filter(Boolean).join(', ')
   const label = `${SEASON_LABEL[season]} · ${PHASE_LABEL[phase]}${pins ? ` (${pins})` : ''}`
 
@@ -334,12 +346,67 @@ export const register: Register = on => {
       name: 'daylight',
       description: 'Preview a time of day: day, golden, dusk, night, or auto (by clock)',
     })
+    await $.command.register({
+      name: 'seasonband',
+      description: 'The terminal band above the prompt: on, still (no falling snow), or off',
+    })
 
     shown = undefined
+    band = undefined
     await refresh($, true)
     $.clock.every(CHECK_EVERY_MS, () => void refresh($))
 
+    // Snow in the terminal band: repaint its cells in place, only while it is winter, shown and not collapsed.
+    $.clock.every(SNOW_EVERY_MS, () => {
+      if (!band || band.collapsed || bandMode !== 'on' || !band.scene.startsWith('winter-')) return
+      const { requestId, scene, cols, rows } = band
+      if (flakes.length === 0) flakes = makeFlakes(cols, rows)
+      stepFlakes(flakes, cols, rows)
+      const phase = scene.slice('winter-'.length) as Phase
+      const cells = cellsFor(scene, cols, rows, flakes, FLAKE_COLOR[phase])
+      if (cells) void $.ui.blit({ requestId, key: 'scene', cells, columns: cols, rows }).catch(() => undefined)
+    })
+
     return next(e)
+  })
+
+  on('command.run', { command: 'seasonband' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+    const mode = (['on', 'still', 'off'] as const).find(m => m === arg)
+    if (mode === undefined) {
+      return { text: `The band is ${bandMode}. Try: /seasonband on, still, or off.`, isTextDisplayOnly: true }
+    }
+    bandMode = mode
+    flakes = []
+    $.ui.invalidate('ui.render')
+    const said = { on: 'The band is on, with snow in winter.', still: 'The band is on, without falling snow.', off: 'The band is off.' }
+    return { text: `${said[mode]} It shows in terminal sessions; the desktop app draws the full scene instead.`, isTextDisplayOnly: true }
+  })
+
+  // The terminal draws no backdrop, so the band above the prompt shows the scene in miniature.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.hasSurvey || bandMode === 'off') return next(e)
+    const { season, phase } = await current($)
+    const size = bandSize(e.props.bodyColumns, e.props.maxRows)
+    if (!season || !size) return next(e)
+
+    const scene = sceneName(season, phase)
+    const { cols, rows } = size
+    if (!band || band.cols !== cols || band.rows !== rows || band.scene !== scene) flakes = []
+    band = { requestId: e.requestId, scene, cols, rows, collapsed: e.props.isCollapsed }
+    const snowing = bandMode === 'on' && season === 'winter' && flakes.length > 0
+    const cells = cellsFor(scene, cols, rows, snowing ? flakes : undefined, FLAKE_COLOR[phase])
+    if (!cells) return next(e)
+
+    const { Box, Raster, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        <Raster key="scene" columns={cols} rows={rows} cells={cells} />
+        <Text dimColor>
+          {SEASON_MARK[season]} {SEASON_LABEL[season]} · {PHASE_LABEL[phase]}   /season · /daylight · /seasonband
+        </Text>
+      </Box>
+    )
   })
 
   on('command.run', { command: 'season' }, async ($, e) => {

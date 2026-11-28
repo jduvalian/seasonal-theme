@@ -1,8 +1,10 @@
 # Seasonal Theme
 
-A seasonal theme for the Claude desktop app. A living scene sits behind the conversation, and it changes with the
-calendar and with the time of day, getting darker the later it is. Messages become cards that match the season, and
-each season has a quiet ambience you can turn on.
+Hand-drawn seasonal scenes for Claude: Christmas with a nativity, Easter's empty tomb, a Fourth of July lakeside with
+fireworks, a gentle Halloween pumpkin patch and a Thanksgiving farm. The scene follows the calendar and your clock,
+darkening from day to night. In the desktop and mobile apps it fills the window behind the conversation, with message
+cards that match the season and a quiet ambience you can turn on; in the terminal it is a strip of pixel art above the
+prompt.
 
 ![Every scene: one row per season, one column per time of day](preview.png)
 
@@ -29,7 +31,19 @@ the app to dark.
 - `/daylight day`, `/daylight golden`, `/daylight dusk`, `/daylight night`: show a time of day now.
   `/daylight auto` follows the clock again.
 
+- `/seasonband on`, `/seasonband still`, `/seasonband off`: the terminal band, with falling snow in winter, without
+  it, or hidden.
+
 The status line shows what is on, such as `Winter · dusk`.
+
+## In the terminal
+
+The terminal draws no backdrop, so a band above the prompt shows the current scene in miniature: pixel art in colored
+character cells, two pixels to a cell, sized to the terminal's width (up to 120 columns, twelve rows) and shrinking to
+fit a short window. In winter a little snow falls through it. It needs a terminal with true color, which most modern
+ones have, Windows Terminal included. Collapse it with its `[-]`, or turn it off with `/seasonband off`.
+
+![The terminal band: Christmas, Easter, the Fourth of July, Halloween and harvest](terminal.png)
 
 ## Sound
 
@@ -56,7 +70,8 @@ claude plugin install seasonal-theme --marketplace jduvalian/seasonal-theme
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**,
 **Add marketplace** with `jduvalian/seasonal-theme`, then **Add plugin**.
 
-The scenes draw in the Claude desktop and mobile apps. A terminal or editor session shows only the status line.
+The full scenes draw in the Claude desktop and mobile apps, and the pixel-art band in the terminal. An editor
+session shows only the status line.
 
 ## Motion and comfort
 

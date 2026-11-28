@@ -1,6 +1,65 @@
 import { expect, test } from 'claude-code/testing'
 
+import { bandSize, cellsFor, makeFlakes, stepFlakes } from './band'
 import { COLORS, easterSunday, lookFor, PHASES, phaseAt, SCENES, sceneName, SEASONS, seasonAt, thanksgivingDay } from './register'
+
+test('the terminal band keeps its shape and fits the room it has', () => {
+  expect(bandSize(120, 30)).toEqual({ cols: 120, rows: 12 })
+  expect(bandSize(200, 30)).toEqual({ cols: 120, rows: 12 })
+  expect(bandSize(80, 40)).toEqual({ cols: 80, rows: 8 })
+  expect(bandSize(120, 8)).toEqual({ cols: 60, rows: 6 })
+  expect(bandSize(30, 40)).toBeUndefined()
+  expect(bandSize(120, 4)).toBeUndefined()
+})
+
+test('every scene packs into band cells of the right size, with and without snow', () => {
+  for (const season of SEASONS) {
+    for (const phase of PHASES) {
+      for (const [cols, rows] of [[120, 12], [80, 8], [57, 6]] as const) {
+        const cells = cellsFor(sceneName(season, phase), cols, rows)
+        expect(cells).toBeDefined()
+        expect(cells!.length).toBe(Math.ceil((cols * rows * 12) / 3) * 4)
+      }
+    }
+  }
+  const flakes = makeFlakes(80, 8)
+  stepFlakes(flakes, 80, 8)
+  expect(cellsFor('winter-night', 80, 8, flakes)!.length).toBe(Math.ceil((80 * 8 * 12) / 3) * 4)
+  expect(cellsFor('no-such-scene', 80, 8)).toBeUndefined()
+})
+
+const BAND = (surface: 'terminal' | 'desktop', bodyColumns = 100) => ({
+  plugin: 'seasonal-theme',
+  component: 'AbovePrompt',
+  requestId: 'band',
+  surface,
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns, scroll: { offset: 0, bodyRows: 19 }, view: {} },
+}) as const
+
+test('the band draws the scene on the terminal only, and /seasonband off hides it', async ($, on) => {
+  const now = new Date(2026, 11, 3, 21, 0).getTime()
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('clock.now', () => ({ value: now }))
+  on('clock.every', () => ({ value: undefined }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const terminal = await $.ui.mount(BAND('terminal'))
+  expect(await terminal.find({ type: 'Raster' })).toBeDefined()
+  expect((await terminal.find({ type: 'Text', text: /Winter · dusk/ }))?.text).toContain('Winter · dusk')
+  await terminal.unmount()
+
+  const desktop = await $.ui.mount(BAND('desktop'))
+  expect(await desktop.find({ type: 'Raster' })).toBeUndefined()
+  await desktop.unmount()
+
+  await $.command.run({ command: 'seasonband', args: 'off', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+  const hidden = await $.ui.mount(BAND('terminal'))
+  expect(await hidden.find({ type: 'Raster' })).toBeUndefined()
+  await hidden.unmount()
+  await $.command.run({ command: 'seasonband', args: 'on', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+})
 
 test('the hour maps to a phase that darkens through the evening', () => {
   expect(phaseAt(9)).toBe('day')
