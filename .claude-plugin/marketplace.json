@@ -1,0 +1,11 @@
+{
+  "name": "jduvalian-mods",
+  "owner": { "name": "jduvalian" },
+  "plugins": [
+    {
+      "name": "seasonal-theme",
+      "source": "./",
+      "description": "Seasonal desktop theme: harvest, Christmas with a nativity, Easter, Independence Day and Halloween, darkening toward night."
+    }
+  ]
+}
