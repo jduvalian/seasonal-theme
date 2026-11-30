@@ -447,6 +447,16 @@ export const register: Register = on => {
     return { text: `Time of day pinned: ${await describe($)}. Run /daylight auto to follow the clock.`, isTextDisplayOnly: true }
   })
 
+  // A session shows one theme at a time, and another mod's clear takes away whichever stands, ours included: a
+  // fireworks show or a preview in another mod ends on a bare window. Whenever anything clears the theme, put the
+  // season's look straight back. Another mod that sets a theme of its own is left alone: that is someone's choice.
+  on('theme.clear', async ($, e, next) => {
+    const result = await next(e)
+    shown = undefined
+    await refresh($, true)
+    return result
+  })
+
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     const source = SCENES[e.props.scene]
     // Another mod's scene, or a surface that draws no scenes: leave it to them.
